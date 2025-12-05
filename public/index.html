@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Knowledge Extractor</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        textarea, input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        textarea {
+            height: 120px;
+            resize: vertical;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            border-left: 4px solid #007bff;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-left-color: #dc3545;
+            color: #721c24;
+        }
+        .analysis-item {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+        .analysis-item h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .metadata {
+            display: flex;
+            gap: 20px;
+            margin: 10px 0;
+            flex-wrap: wrap;
+        }
+        .metadata span {
+            background: #e9ecef;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LLM Knowledge Extractor</h1>
+        
+        <form id="analyzeForm">
+            <div class="form-group">
+                <label for="text">Enter text to analyze:</label>
+                <textarea id="text" name="text" placeholder="Paste your article, blog post, or any text here..." required></textarea>
+            </div>
+            <button type="submit">Analyze Text</button>
+        </form>
+        
+        <div id="result"></div>
+    </div>
+
+    <div class="container">
+        <h2>Search Analyses</h2>
+        <form id="searchForm">
+            <div class="form-group">
+                <label for="topic">Search by topic or keyword:</label>
+                <input type="text" id="topic" name="topic" placeholder="Enter topic or keyword..." required>
+            </div>
+            <button type="submit">Search</button>
+        </form>
+        
+        <div id="searchResults"></div>
+    </div>
+
+    <div class="container">
+        <h2>All Analyses</h2>
+        <button onclick="loadAllAnalyses()">Load All Analyses</button>
+        <div id="allAnalyses"></div>
+    </div>
+
+    <script>
+        document.getElementById('analyzeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = document.getElementById('text').value;
+            const resultDiv = document.getElementById('result');
+            
+            resultDiv.innerHTML = '<p>Analyzing...</p>';
+            
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ text })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>Analysis Result</h3>
+                            <p><strong>Summary:</strong> ${data.summary}</p>
+                            <div class="metadata">
+                                <span><strong>Title:</strong> ${data.title}</span>
+                                <span><strong>Sentiment:</strong> ${data.sentiment}</span>
+                                <span><strong>Topics:</strong> ${data.topics.join(', ')}</span>
+                                <span><strong>Keywords:</strong> ${data.keywords.join(', ')}</span>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('text').value = '';
+                } else {
+                    resultDiv.innerHTML = `<div class="result error">Error: ${data.error}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error">Error: ${error.message}</div>`;
+            }
+        });
+
+        document.getElementById('searchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const topic = document.getElementById('topic').value;
+            const resultsDiv = document.getElementById('searchResults');
+            
+            resultsDiv.innerHTML = '<p>Searching...</p>';
+            
+            try {
+                const response = await fetch(`/search?topic=${encodeURIComponent(topic)}`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    if (data.length === 0) {
+                        resultsDiv.innerHTML = '<p>No analyses found for this topic.</p>';
+                    } else {
+                        resultsDiv.innerHTML = data.map(item => `
+                            <div class="analysis-item">
+                                <h3>${item.title}</h3>
+                                <p><strong>Summary:</strong> ${item.summary}</p>
+                                <div class="metadata">
+                                    <span><strong>Sentiment:</strong> ${item.sentiment}</span>
+                                    <span><strong>Topics:</strong> ${item.topics}</span>
+                                    <span><strong>Keywords:</strong> ${item.keywords}</span>
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                } else {
+                    resultsDiv.innerHTML = `<div class="result error">Error: ${data.error}</div>`;
+                }
+            } catch (error) {
+                resultsDiv.innerHTML = `<div class="result error">Error: ${error.message}</div>`;
+            }
+        });
+
+        async function loadAllAnalyses() {
+            const resultsDiv = document.getElementById('allAnalyses');
+            resultsDiv.innerHTML = '<p>Loading...</p>';
+            
+            try {
+                const response = await fetch('/analyses');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    if (data.length === 0) {
+                        resultsDiv.innerHTML = '<p>No analyses found.</p>';
+                    } else {
+                        resultsDiv.innerHTML = data.map(item => `
+                            <div class="analysis-item">
+                                <h3>${item.title}</h3>
+                                <p><strong>Summary:</strong> ${item.summary}</p>
+                                <div class="metadata">
+                                    <span><strong>Sentiment:</strong> ${item.sentiment}</span>
+                                    <span><strong>Topics:</strong> ${item.topics}</span>
+                                    <span><strong>Keywords:</strong> ${item.keywords}</span>
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                } else {
+                    resultsDiv.innerHTML = `<div class="result error">Error: ${data.error}</div>`;
+                }
+            } catch (error) {
+                resultsDiv.innerHTML = `<div class="result error">Error: ${error.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
